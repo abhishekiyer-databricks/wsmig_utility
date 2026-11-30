@@ -33,7 +33,8 @@ from __future__ import annotations
 
 from src.importers.base_importer import (BaseImporter, NotApplied, PrerequisiteMissing,
                                          SkippedNoObject)
-from src.state.state_store import (ACTED_STATUSES, ACTION_CREATED_WITH_WARNING,
+from src.exporters.asset_export import NOT_PUBLISHED_SKIP_REASON
+from src.state.state_store import (ACTED_STATUSES, ACTION_CREATED_WITH_WARNING, ACTION_SKIPPED,
                                    ACTION_SKIPPED_NO_OBJECT, CAT_OBJECT_ABSENT,
                                    CAT_UNIT_FAILED_EARLIER, UpsertAction)
 from src.utils.helpers import is_not_found, safe_str
@@ -64,6 +65,36 @@ class DashboardsImporter(BaseImporter):
         self._probed_sid: dict = {}         # schedule unit key → the target schedule id it matched
         self._user_ids: dict = {}           # userName → target user id ("" = not on target)
         self._destinations = None           # target notification destinations (listed once)
+
+    def run(self):
+        result = super().run()
+        self._report_not_published()
+        return result
+
+    def _report_not_published(self) -> None:
+        """One REPORT-ONLY `skipped` row per dashboard export left out under
+        `dashboards_published_only=true` (draft / publish state unknown), so `import_status.xlsx`
+        explains why it has fewer dashboards than the source. No state row, no checkpoint, no API
+        call: a dashboard migrated by an earlier run keeps its state row untouched, and
+        `retry_mode` never picks these up. Full runs only — a retry report lists outstanding work."""
+        if self.retry_keys is not None:
+            return
+        for u in self.units_by_type.get(DASHBOARD, []) or []:
+            if safe_str(u.get("export_status")) != "skip":
+                continue
+            note = safe_str(u.get("note"))
+            if (safe_str(u.get("skip_reason")) != NOT_PUBLISHED_SKIP_REASON
+                    and not note.startswith("dashboards_published_only=true")):
+                continue
+            self.result.add({
+                "asset_type": DASHBOARD, "natural_key": self.natural_key(u),
+                "family": self.component, "source_id": safe_str(u.get("source_id")),
+                "target_id": "", "import_status": ACTION_SKIPPED,
+                "action_taken": "Skipped — not published (dashboards_published_only)",
+                "skip_reason": NOT_PUBLISHED_SKIP_REASON,
+                "fingerprint": safe_str(u.get("fingerprint")),
+                "note": note + " — nothing was created or changed on target",
+                "error_raw": "", "failure_category": "", "dry_run": False})
 
     def load(self) -> list[dict]:
         # Dashboards first, then their publish state, then schedules (a schedule needs a published

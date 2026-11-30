@@ -213,3 +213,74 @@ def test_every_export_template_declares_the_param_defaulting_false():
                 if "dashboards_published_only" in t["notebook_task"].get("base_parameters", {})]
         # A pinned template default ("false") is respected; the customer flips it on the job.
         assert vals == ["false"], (name, vals)
+
+
+# ── import report rows (report-only; option A) ────────────────────────────
+def _dash_importer(ubt, retry_keys=None):
+    from src.importers.base_importer import ImportResult
+    from src.importers.dashboards_importer import DashboardsImporter
+    imp = object.__new__(DashboardsImporter)
+    imp.units_by_type, imp.retry_keys = ubt, retry_keys
+    imp.component, imp.result = "dashboards", ImportResult("dashboards")
+    return imp
+
+
+def test_import_report_gets_a_skipped_row_per_excluded_dashboard():
+    from src.reports.import_report import _status_label
+    cfg, aw, _u, _a, _p = _export(True)
+    runner = ImportRunner.__new__(ImportRunner)
+    runner.aw, runner.config, runner.context = aw, cfg, {}
+    imp = _dash_importer(runner._units_from_bundle())
+    imp._report_not_published()
+    rows = {r["natural_key"]: r for r in imp.result.units}
+    assert set(rows) == {"/Shared/dash/Draft", "/Shared/dash/Unknown", "/Shared/dash/NoState"}
+    r = rows["/Shared/dash/Draft"]
+    assert r["import_status"] == "skipped" and r["skip_reason"] == "not_published"
+    assert r["source_id"] == "d-draft" and r["target_id"] == "" and r["dry_run"] is False
+    assert "is a draft" in r["note"] and "nothing was created or changed on target" in r["note"]
+    assert "could not be read" in rows["/Shared/dash/Unknown"]["note"]
+    assert _status_label(r)[0] == "Skipped — not published"
+    assert imp.result.skipped == 3 and imp.result.failed == 0
+
+
+def test_import_report_rows_need_no_state_and_skip_retry_runs():
+    cfg, aw, _u, _a, _p = _export(True)
+    runner = ImportRunner.__new__(ImportRunner)
+    runner.aw, runner.config, runner.context = aw, cfg, {}
+    ubt = runner._units_from_bundle()
+    imp = _dash_importer(ubt, retry_keys=set())          # a retry_mode run
+    imp._report_not_published()
+    assert imp.result.units == []
+    # no `state` attribute was ever needed (report-only: nothing recorded in the state table)
+    assert not hasattr(imp, "state") or imp.__dict__.get("state") is None
+
+
+def test_import_report_no_rows_when_option_off():
+    cfg, aw, _u, _a, _p = _export(False)
+    runner = ImportRunner.__new__(ImportRunner)
+    runner.aw, runner.config, runner.context = aw, cfg, {}
+    imp = _dash_importer(runner._units_from_bundle())
+    imp._report_not_published()
+    assert imp.result.units == []
+
+
+def test_run_appends_the_rows_after_the_phase(monkeypatch):
+    from src.importers.base_importer import BaseImporter as _B
+    from src.importers.base_importer import ImportResult
+    calls = []
+    monkeypatch.setattr(_B, "run", lambda self: calls.append("phase") or self.result)
+    cfg, aw, _u, _a, _p = _export(True)
+    runner = ImportRunner.__new__(ImportRunner)
+    runner.aw, runner.config, runner.context = aw, cfg, {}
+    imp = _dash_importer(runner._units_from_bundle())
+    res = imp.run()
+    assert calls == ["phase"] and isinstance(res, ImportResult) and res.skipped == 3
+
+
+def test_export_marks_excluded_units_with_skip_reason():
+    _cfg, _aw, units, _acls, _p = _export(True)
+    assert _dash_unit(units, "Draft")["skip_reason"] == "not_published"
+    assert "skip_reason" not in _dash_unit(units, "Published")
+    _cfg, _aw, units, _acls, _p = _export(False)
+    assert all("skip_reason" not in u for u in units.values()
+               if u["asset_type"] == "lakeview_dashboard")

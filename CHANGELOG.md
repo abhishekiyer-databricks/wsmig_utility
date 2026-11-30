@@ -13,7 +13,8 @@ bundle's `manifest.json`, `export_index.json`, and the migration state table.
 ### Added
 - **`dashboards_published_only`** export option (default `false` = unchanged behaviour). `true` migrates only AI/BI
   dashboards confirmed **published** on the source; drafts and dashboards whose publish state could not be read are
-  recorded as `skip` with the reason, their ACLs are left out of the bundle, and nothing is created on target. DAB
+  recorded as `skip` with the reason (export report) and as **Skipped — not published** rows in `import_status.xlsx`
+  (report only, no state row), their ACLs are left out of the bundle, and nothing is created on target. DAB
   dashboards are untouched. Previously migrated drafts stay on target and are never reported deleted-in-source.
   Fingerprints are unchanged, so toggling it never mass-updates.
 

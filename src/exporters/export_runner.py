@@ -31,6 +31,7 @@ from src.exporters.asset_export import (
     is_dab_content_path,
 )
 from src.exporters import bundle_paths as BP
+from src.exporters.asset_export import NOT_PUBLISHED_SKIP_REASON
 from src.exporters.content_fetcher import ContentFetcher
 from src.exporters.parallel import Locked, parallel_map
 from src.transform.transforms import fingerprint
@@ -244,6 +245,7 @@ class ExportRunner:
             kind = "draft" if state == "draft" else "unknown"
             counts[kind] += 1
             u["export_status"] = "skip"
+            u["skip_reason"] = NOT_PUBLISHED_SKIP_REASON   # read by the import report rows
             u["note"] = ("dashboards_published_only=true — source dashboard is a draft (never "
                          "published), so it is not migrated" if kind == "draft" else
                          "dashboards_published_only=true — source publish state could not be "

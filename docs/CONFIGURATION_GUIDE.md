@@ -152,8 +152,9 @@ import selector.
 **`dashboards_published_only`** (dropdown, default **`false`**, bundle scope like the toggles above):
 `true` migrates **only** AI/BI dashboards that are **confirmed published** on the source. A draft,
 or a dashboard whose publish state could not be read, is **not** migrated: it stays in
-`export_status.xlsx` as `skip` with the reason, its permissions are left out of the bundle, and nothing
-is created on the target. Bundle-owned (DAB) dashboards are unaffected. Dashboards an earlier run already
+`export_status.xlsx` as `skip` with the reason and on the AI/BI dashboards tab of `import_status.xlsx`
+as **Skipped — not published**, its permissions are left out of the bundle, and nothing is created on
+the target. Bundle-owned (DAB) dashboards are unaffected. Dashboards an earlier run already
 migrated stay on the target. They are no longer updated and are **never** reported as deleted in source.
 Job users: the packaged export / end-to-end jobs carry it as `"false"` in the export task's parameters;
 change it there (or with *Run now with different parameters*).

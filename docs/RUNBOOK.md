@@ -383,7 +383,8 @@ Publish state and schedules show up as their own rows in `import_status.xlsx`, o
 **Published dashboards only.** Set `dashboards_published_only=true` on the export (the job's export
 task) to skip every draft. A dashboard whose publish state could not be read is skipped too: only
 dashboards **confirmed** published migrate. Skipped dashboards are `skip` rows in `export_status.xlsx`
-with the reason; they and their permissions never reach the target. Turning it on later does not touch
+with the reason and **Skipped — not published** rows on the AI/BI dashboards tab of
+`import_status.xlsx` (report only: no state-table row, so `retry_mode` never picks them up); they and their permissions never reach the target. Turning it on later does not touch
 dashboards an earlier run already migrated (they stay, are not updated, and are not reported as deleted
 in source). The *published content = the source draft* caveat below still applies to the dashboards
 that do migrate.

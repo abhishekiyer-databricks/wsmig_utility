@@ -1437,4 +1437,5 @@ _PLATFORM_INTERNAL_SKIP_NOTE = ("platform-internal directory (Databricks-owned) 
 SKIP_REASON_PLATFORM_INTERNAL = "platform_internal"
 _SKIP_REASON_LABEL = {
     SKIP_REASON_PLATFORM_INTERNAL: "Skipped — platform-internal",
+    "not_published": "Skipped — not published (dashboards_published_only)",
 }
