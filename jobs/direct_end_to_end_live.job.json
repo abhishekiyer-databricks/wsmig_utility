@@ -60,6 +60,7 @@
           "migrate_sql": "true",
           "migrate_dlt": "true",
           "migrate_dashboards": "true",
+          "dashboards_published_only": "false",
           "migrate_serving": "true",
           "migrate_genie": "true",
           "migrate_misc": "true",

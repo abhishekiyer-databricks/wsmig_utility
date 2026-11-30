@@ -213,6 +213,12 @@ class Config:
     # `deployed_by_dab` flag but also carries this for any residual path re-derivation. Jobs/DLT
     # pipelines are UNAFFECTED (they use `deployment.kind`, the reliable field signal).
     dab_bundle_roots: list = field(default_factory=lambda: [".bundle"])
+    # Export-side (bundle scope, like the migrate_* toggles): when True, only Lakeview dashboards
+    # whose source publish state is CONFIRMED `published` are migrated. A `draft` — and an `unknown`
+    # (publish state unreadable; we cannot be sure it is published) — is kept in the export index as
+    # a `skip` unit with its reason, its ACLs are left out of acls.json, and nothing is created on
+    # target. Default False = byte-identical to `main` (every dashboard migrates).
+    dashboards_published_only: bool = False
 
     # ── mode helpers ──────────────────────────────────────────────────────
     @property
@@ -390,6 +396,7 @@ class Config:
             max_ws_api_calls=int(w("max_ws_api_calls", "0") or 0),
             # Finding-12: CSV of bundle-root matchers; alias-accepts a single value. Default .bundle.
             dab_bundle_roots=parse_csv(w("dab_bundle_roots", ".bundle")) or [".bundle"],
+            dashboards_published_only=parse_bool(w("dashboards_published_only", "false"), False),
         )
         cfg.ctx.account_id = w("account_id")
 
@@ -477,6 +484,7 @@ class Config:
             max_workspace_items=d.get("max_workspace_items", 0),
             max_ws_api_calls=d.get("max_ws_api_calls", 0),
             dab_bundle_roots=d.get("dab_bundle_roots", [".bundle"]),
+            dashboards_published_only=d.get("dashboards_published_only", False),
         )
         cfg.ctx = WorkspaceContext(**d.get("ctx", {}))
         return cfg

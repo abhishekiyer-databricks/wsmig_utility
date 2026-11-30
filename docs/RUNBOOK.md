@@ -380,6 +380,14 @@ AI/BI (Lakeview) dashboards arrive on the target in the **same state as on the s
 Publish state and schedules show up as their own rows in `import_status.xlsx`, on the
 **Dashboard Publish** and **Dashboard Schedules** sheets.
 
+**Published dashboards only.** Set `dashboards_published_only=true` on the export (the job's export
+task) to skip every draft. A dashboard whose publish state could not be read is skipped too: only
+dashboards **confirmed** published migrate. Skipped dashboards are `skip` rows in `export_status.xlsx`
+with the reason; they and their permissions never reach the target. Turning it on later does not touch
+dashboards an earlier run already migrated (they stay, are not updated, and are not reported as deleted
+in source). The *published content = the source draft* caveat below still applies to the dashboards
+that do migrate.
+
 **What you need to know:**
 
 - **Publisher credentials ("Shared data permissions").** The target dashboard is published **by the

@@ -10,6 +10,19 @@ bundle's `manifest.json`, `export_index.json`, and the migration state table.
 
 ## [Unreleased]
 
+### Added
+- **`dashboards_published_only`** export option (default `false` = unchanged behaviour). `true` migrates only AI/BI
+  dashboards confirmed **published** on the source; drafts and dashboards whose publish state could not be read are
+  recorded as `skip` with the reason, their ACLs are left out of the bundle, and nothing is created on target. DAB
+  dashboards are untouched. Previously migrated drafts stay on target and are never reported deleted-in-source.
+  Fingerprints are unchanged, so toggling it never mass-updates.
+
+### Upgrade notes
+- **Pull the Git folder.** Existing jobs keep working without the parameter (it defaults to `false`). To get it into
+  the packaged jobs, re-run `00_Install_Jobs` with the same values: it resets the jobs **by name** (same job id) and
+  **overwrites any hand edits** made in the job UI, so note those first. Then set `dashboards_published_only=true` in
+  the export task's parameters when wanted.
+
 ## [1.2.1] - 2026-11-23
 
 Hotfix (PLAN 16.3.1). Import side only: no state-schema, fingerprint, natural-key, bundle or job-template change, so
