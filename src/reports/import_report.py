@@ -56,6 +56,7 @@ _STATUS_STYLE = {
 # A `skipped` row's `skip_reason` → a more precise Import Status label (PLAN 16.2 §2).
 _SKIP_REASON_STYLE = {
     "platform_internal": ("Skipped — platform-internal", "E5E7EB"),
+    "not_published": ("Skipped — not published", "E5E7EB"),
 }
 
 

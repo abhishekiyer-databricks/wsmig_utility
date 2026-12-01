@@ -43,6 +43,10 @@ dbutils.widgets.dropdown("log_level", "INFO", ["DEBUG", "INFO", "WARNING", "ERRO
 for _t in ["identity", "compute", "workspace", "secrets", "jobs", "sql", "dlt",
            "dashboards", "genie", "serving", "misc"]:
     dbutils.widgets.dropdown(f"migrate_{_t}", "true", ["true", "false"], f"Migrate {_t}")
+# true = migrate ONLY AI/BI dashboards confirmed PUBLISHED on source; drafts AND dashboards whose
+# publish state could not be read are skipped (still recorded as 'skip' with the reason).
+dbutils.widgets.dropdown("dashboards_published_only", "false", ["true", "false"],
+                         "Dashboards: published only")
 
 # COMMAND ----------
 

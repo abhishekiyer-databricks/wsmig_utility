@@ -31,6 +31,7 @@ from src.exporters.asset_export import (
     is_dab_content_path,
 )
 from src.exporters import bundle_paths as BP
+from src.exporters.asset_export import NOT_PUBLISHED_SKIP_REASON
 from src.exporters.content_fetcher import ContentFetcher
 from src.exporters.parallel import Locked, parallel_map
 from src.transform.transforms import fingerprint
@@ -139,11 +140,21 @@ class ExportRunner:
 
         # 3. Toggles → skip toggled-off families (still recorded).
         self._apply_toggles(units_by_type)
+        excluded_dashboards = self._apply_dashboards_published_only(units_by_type, objects_by_type)
 
         # 4. ACLs → acls.json + stamp counts.
         _LOG.info("Phase: collect ACLs")
         t0 = time.time()
         acls = collect_acls(objects_by_type)
+        if excluded_dashboards:
+            # No grants for a dashboard that is never created on target — otherwise every one of
+            # them would surface as a misleading "target object does not exist" ACL row.
+            before = len(acls)
+            acls = [e for e in acls
+                    if not (e.get("asset_type") == "lakeview_dashboard"
+                            and str(e.get("source_id") or "") in excluded_dashboards)]
+            _LOG.info(f"dashboards_published_only=true → {before - len(acls):,} dashboard ACL "
+                      f"entries left out of {BP.EXPORT_ACLS_JSON}")
         self.aw.write_json(BP.EXPORT_ACLS_JSON, acls)
         counts_by_key = acl_counts(acls)
         _LOG.info(f"Phase complete: collect ACLs — {sum(counts_by_key.values()):,} grants on "
@@ -208,6 +219,41 @@ class ExportRunner:
                 for u in units:
                     u["export_status"] = "skip"
                     u["note"] = f"toggle migrate_{toggle_name}=false"
+
+    def _apply_dashboards_published_only(self, units_by_type: dict,
+                                         objects_by_type: dict) -> set:
+        """`dashboards_published_only=true` → every Lakeview dashboard NOT confirmed `published` on
+        source becomes a `skip` unit (kept in the index with its reason, no payload, nothing created
+        on target). `unknown` (publish state unreadable) is excluded too: we only migrate what we
+        KNOW is published. DAB-owned dashboards are untouched (the bundle redeploy owns them).
+
+        Kept as a unit — not dropped — so a dashboard migrated by an earlier run is never reported
+        "deleted in source", and its `.lvdash.json` workspace twin stays `covered`. Returns the
+        excluded source dashboard ids (their ACLs are left out of acls.json). Off = no-op."""
+        if not getattr(self.config, "dashboards_published_only", False):
+            return set()
+        states = {str(d.get("dashboard_id") or ""): str(d.get("publish_state") or "")
+                  for d in objects_by_type.get("lakeview_dashboard", []) or []}
+        excluded: set = set()
+        counts = {"draft": 0, "unknown": 0}
+        for u in units_by_type.get("lakeview_dashboard", []) or []:
+            if u.get("export_status") == "skip" or u.get("migration_mode") == "dab":
+                continue
+            state = states.get(str(u.get("source_id") or ""), "")
+            if state == "published":
+                continue
+            kind = "draft" if state == "draft" else "unknown"
+            counts[kind] += 1
+            u["export_status"] = "skip"
+            u["skip_reason"] = NOT_PUBLISHED_SKIP_REASON   # read by the import report rows
+            u["note"] = ("dashboards_published_only=true — source dashboard is a draft (never "
+                         "published), so it is not migrated" if kind == "draft" else
+                         "dashboards_published_only=true — source publish state could not be "
+                         "read, so it is not confirmed published and is not migrated")
+            excluded.add(str(u.get("source_id") or ""))
+        _LOG.info(f"dashboards_published_only=true → {len(excluded):,} lakeview_dashboard units "
+                  f"skipped (still recorded in the index)", **counts)
+        return excluded
 
     def _refresh_import_actions(self, units_by_type: dict) -> None:
         for units in units_by_type.values():

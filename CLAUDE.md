@@ -64,7 +64,10 @@ The deployment model is not fixed, so the utility supports both. See PLAN_0_mast
   `source_workspace_id`, and ONE `staging_location`. **No `role` widget** — role is DERIVED from
   the stage (inventory/export/import) + mode (`role_for_stage`); **no `verbose` widget** either.
 - Source side (01/02): `max_scim/max_workspace_items/max_ws_api_calls`, `content_fetch_workers`,
-  `force_full_*`, and the 11 `migrate_*` per-asset toggles (bundle scope). Target side (04):
+  `force_full_*`, the 11 `migrate_*` per-asset toggles (bundle scope), and `dashboards_published_only`
+  (export only, default false; true = drafts AND unknown-publish-state dashboards → `skip` units + their
+  ACLs dropped; kept in the index so no false deleted-in-source; DAB untouched). Like `migrate_*` it is NOT
+  an installer widget — pinned `"false"` in the export task of the 4 export-bearing job templates. Target side (04):
   `dry_run`, `account_id`, transform options, `import_assets` (which families to import this
   session), `state_catalog`/`state_schema` (one shared catalog+schema across all pairs, assumed to
   exist; table names tool-owned), `preflight_enforce`, `library_force_start_clusters`,

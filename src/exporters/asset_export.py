@@ -789,6 +789,9 @@ def _dlt_units(records: list[dict]) -> list[dict]:
 # `lakeview_dashboard` unit (natural key, payload, FINGERPRINT) stays byte-identical to `main` (no
 # mass UPDATE on upgrade) while the upsert machinery gives the two new facets create / update / skip
 # / retry / dry-run / report rows for free.
+# `dashboards_published_only=true`: the `skip_reason` export stamps on a dashboard it left out
+# because it is not confirmed published (draft / unknown). Import reports these as Skipped rows.
+NOT_PUBLISHED_SKIP_REASON = "not_published"
 PUBLISH_ASSET_TYPE = "lakeview_dashboard_publish"
 SCHEDULE_ASSET_TYPE = "lakeview_dashboard_schedule"
 _DAB_CHILD_NOTE = ("handled by DAB redeploy (the bundle owns the dashboard, its publish state and "
