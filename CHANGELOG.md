@@ -10,19 +10,48 @@ bundle's `manifest.json`, `export_index.json`, and the migration state table.
 
 ## [Unreleased]
 
-### Added
-- **`dashboards_published_only`** export option (default `false` = unchanged behaviour). `true` migrates only AI/BI
-  dashboards confirmed **published** on the source; drafts and dashboards whose publish state could not be read are
-  recorded as `skip` with the reason (export report) and as **Skipped — not published** rows in `import_status.xlsx`
-  (report only, no state row), their ACLs are left out of the bundle, and nothing is created on target. DAB
-  dashboards are untouched. Previously migrated drafts stay on target and are never reported deleted-in-source.
-  Fingerprints are unchanged, so toggling it never mass-updates.
+## [1.3.0] - 2026-12-01
 
-### Upgrade notes
-- **Pull the Git folder.** Existing jobs keep working without the parameter (it defaults to `false`). To get it into
-  the packaged jobs, re-run `00_Install_Jobs` with the same values: it resets the jobs **by name** (same job id) and
-  **overwrites any hand edits** made in the job UI, so note those first. Then set `dashboards_published_only=true` in
-  the export task's parameters when wanted.
+New export option: migrate **only published AI/BI dashboards**. Off by default, so a 1.3.0 run with no
+parameter change behaves exactly like 1.2.1: same bundle, same fingerprints, same state rows. No state-schema change;
+1.2.1 bundles and state tables are read as they are.
+
+### Added
+- **`dashboards_published_only`** (`02_Export` widget / export-task job parameter, default `false`). When `true`,
+  only AI/BI (Lakeview) dashboards **confirmed published** on the source are migrated:
+  - a **draft**, or a dashboard whose publish state could not be read, is **not** migrated. It stays in the bundle
+    index as a `skip` unit with the reason (`skip_reason: not_published`), its ACLs are left out of `acls.json`,
+    and nothing is created or changed on the target;
+  - `import_status.xlsx` shows it on the **AI-BI Dashboards** tab as **Skipped — not published**, with the reason.
+    The row is report-only (no state-table row), so `retry_mode` never picks it up;
+  - a draft that a previous run already migrated **stays on the target** untouched (not updated, never deleted) and
+    is **not** reported as deleted in source;
+  - a draft that is published on the source later is migrated, with its publish state, on the next run;
+  - DAB-owned dashboards are unaffected (still handled by the bundle redeploy); published dashboards, their publish
+    state and schedules migrate exactly as before;
+  - fingerprints do not change, so turning the option on or off never triggers a mass update.
+- The parameter is pinned to `"false"` in the export task of the packaged `export`, `airgap_source`,
+  `direct_end_to_end_dry_run` and `direct_end_to_end_live` jobs. Like the `migrate_*` toggles it is **not** an
+  `00_Install_Jobs` widget: change it on the job's export task, or per run with *Run now with different parameters*.
+  It is bundle scope, so in `airgap` mode set it on the **source** side.
+
+### Upgrade notes (from 1.2.1)
+- **Pull into the existing Git folder.** Existing jobs keep working without the new parameter (it defaults to
+  `false`, i.e. unchanged behaviour). No re-inventory or re-export is needed to stay on the old behaviour.
+- **To use the option**, either add `dashboards_published_only=true` to the export task of your existing job, or
+  re-run `00_Install_Jobs` with the same values to get the updated job definitions. The installer resets jobs **by
+  name** (same job id, run history kept) but **overwrites any edits made in the job UI**, so note those first and
+  re-apply them. Then set the parameter to `true` on the export task.
+
+### Known issues (unchanged from 1.2.1)
+- `export_status.xlsx`: the Export Status / Import Action columns read `—` on the AI-BI Dashboards, Genie AI Spaces
+  and SQL Queries tabs (the report join uses the display name; the bundle keys are full paths). Report only —
+  the bundle, `export_index.json` and the import are correct.
+- A SQL query edited on the source after its first migration fails to update on target (`403 PERMISSION_DENIED …
+  access level modify`), even though the migration identity is a workspace admin. Seen after the first run had set
+  the query's owner to its source owner; root cause not yet confirmed. Re-apply such edits by hand on target.
+- Some update rows are labelled **Created — with a warning** (DLT pipeline updates; a secret scope whose keys or ACL
+  changed, whose note also reads "reconcile manually" although the keys/ACL are handled as their own rows).
 
 ## [1.2.1] - 2026-11-23
 
